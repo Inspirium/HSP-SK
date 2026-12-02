@@ -64,6 +64,7 @@ Route::group(['middleware' => 'auth:api'], function() {
 Route::group( [ 'middleware' => [ 'auth:api' ], 'namespace' => 'Inspirium\Http\Controllers' ], function () {
 
 	Route::get( 'home', 'Api\HomeController@home' );
+	Route::get( 'zadaci/overview', 'TaskBoardController@getOverview' );
 
 	Route::get( '/me', function ( Request $request ) {
 		$user = Auth::user();

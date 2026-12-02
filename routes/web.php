@@ -17,6 +17,7 @@ Route::group(['middleware' => 'auth'], function() {
     Route::get('token', 'HomeController@getToken');
 	Route::get('/', 'HomeController@getIndex');
 	Route::get('notifications', 'HomeController@getNotifications');
+	Route::get('zadaci', 'TaskBoardController@getIndex');
 });
 
 Route::get('login', 'Auth\LoginController@showLoginForm')->name('login');
