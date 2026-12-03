@@ -64,7 +64,8 @@
       headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': BOOT.csrfToken }
     }).then(function (r) {
       if (r.status === 401 || r.status === 419) { location.reload(); throw new Error('Sesija je istekla.'); }
-      if (r.status === 413) throw new Error('datoteka je prevelika');
+      // prevelika datoteka: nginx vraća 413, a PHP je odbaci pa Laravel vrati 400 "Upload file not found"
+      if (r.status === 413 || r.status === 400) throw new Error('datoteka je prevelika');
       if (!r.ok) throw new Error('greška ' + r.status);
       return r.json();
     }).then(function (d) {
