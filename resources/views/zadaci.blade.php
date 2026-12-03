@@ -22,6 +22,7 @@
 
 <main class="wrap">
     <form class="quick" id="quick" autocomplete="off">
+        <div class="q-title">Novi zadatak</div>
         <input id="q-name" placeholder="Što treba napraviti?" aria-label="Naziv zadatka" maxlength="190">
         <div class="picker" id="q-who-wrap">
             <input id="q-who" placeholder="Komu?" aria-label="Komu" autocomplete="off">

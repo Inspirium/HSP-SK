@@ -39,13 +39,15 @@ a{color:var(--accent)}
 .av.sm{width:22px;height:22px;font-size:9.5px}
 
 /* novi zadatak */
-.quick{margin-top:22px;background:var(--surface);border-radius:var(--r);box-shadow:var(--z1);padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.quick input,.quick textarea{background:transparent;border:0;border-bottom:1px solid #BDBDBD;border-radius:0;padding:8px 2px}
+.quick{margin-top:24px;background:var(--surface);border-radius:var(--r);box-shadow:var(--z1);border-top:3px solid var(--nav);padding:18px 22px 16px;display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
+.q-title{width:100%;margin:0 0 -4px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--nav)}
+.quick input,.quick textarea{background:transparent;border:0;border-bottom:1px solid #BDBDBD;border-radius:0;padding:10px 2px;font-size:16px;color:var(--fg)}
+.quick input::placeholder,.quick textarea::placeholder{color:#9AA0A6}
 .quick input:focus,.quick textarea:focus{outline:none;border-bottom-color:var(--nav);box-shadow:0 1px 0 0 var(--nav)}
-.quick #q-name{flex:3 1 260px;min-width:0;font-size:15px}
+.quick #q-name{flex:3 1 280px;min-width:0;font-size:18px}
 .quick .picker{flex:1 1 200px;position:relative;min-width:0}
 .quick .picker input{width:100%}
-.quick #q-date{flex:0 1 150px}
+.quick #q-date{flex:0 1 170px}
 .quick textarea{width:100%;resize:vertical}
 .pick-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:8;background:var(--surface);border-radius:2px;box-shadow:var(--z2);max-height:300px;overflow-y:auto;padding:4px 0}
 .pick-list .grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--nav-sub);padding:8px 12px 2px;font-weight:600}
@@ -53,8 +55,8 @@ a{color:var(--accent)}
 .pick-list button small{color:var(--muted);margin-left:auto;font-size:11.5px}
 .pick-list button:hover,.pick-list button.on{background:var(--accent-soft)}
 .pick-list .none{padding:8px 12px;color:var(--muted)}
-.prio{display:flex;gap:4px}
-.prio button{border:1px solid var(--line);background:var(--surface);border-radius:2em;padding:5px 12px;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.prio{display:flex;gap:6px}
+.prio button{border:1px solid var(--line);background:var(--surface);border-radius:2em;padding:8px 16px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .prio button[aria-pressed="true"]{border-color:currentColor;background:currentColor}
 .prio button[aria-pressed="true"]{color:#fff}
 .prio .h{color:var(--high)} .prio .m{color:var(--mid)} .prio .l{color:var(--low)}
@@ -68,7 +70,9 @@ a{color:var(--accent)}
 .btn.ghost:hover{border-color:var(--nav-sub);color:var(--nav)}
 .btn.ok{background:var(--ok-btn);color:#fff}
 .btn.no{background:var(--high);color:#fff}
-.hint{width:100%;color:var(--muted);font-size:12px;padding-left:2px}
+.hint{width:100%;color:var(--muted);font-size:13px;padding-left:2px}
+.quick #q-send{padding:13px 30px;font-size:13px}
+.quick .linkish{font-size:13px}
 .linkish{border:0;background:none;padding:0;color:var(--nav-sub);font-size:12px;font-weight:600}
 
 /* sažetak */
@@ -100,7 +104,7 @@ a{color:var(--accent)}
 .col .sub{margin:-2px 4px 2px;color:var(--muted);font-size:12px}
 .empty{color:var(--muted);font-size:12.5px;padding:14px 6px;text-align:center;font-style:italic}
 .more{border:0;background:none;color:var(--nav-sub);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:6px}
-.card{background:var(--surface);border:0;border-left:3px solid var(--pc);border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:8px;position:relative;width:100%;cursor:pointer;color:var(--text);transition:box-shadow .15s}
+.card{background:var(--surface);border:0;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:8px;position:relative;width:100%;cursor:pointer;color:var(--text);transition:box-shadow .15s}
 .card:hover{box-shadow:var(--z1)}
 .card .ttl{font-weight:600;font-size:14px;line-height:1.35;color:var(--fg);overflow-wrap:anywhere}
 .card .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:12px}
@@ -117,7 +121,9 @@ a{color:var(--accent)}
 .ic svg{width:13px;height:13px}
 .card .acts{display:flex;gap:6px}
 .card .acts button{border:0;border-radius:2em;padding:4px 12px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#fff}
-.card .acts .y{background:var(--ok-btn)} .card .acts .x{background:var(--high)}
+.card .acts .y{background:var(--ok-btn)} .card .acts .x{background:#E0E3E6;color:var(--text)}
+.card .acts .x:hover{background:#D2D6DA}
+.pill.hot{background:var(--high-soft);color:var(--high)}
 
 /* popis */
 .list{margin-top:16px;background:var(--surface);box-shadow:var(--z1);border-radius:14px 0 0 0;overflow-x:auto;margin-bottom:40px}

@@ -198,12 +198,12 @@
       ? av(t.assigner, 'sm') + '→' + av(t.assignee, 'sm') + '<span>' + esc(firstName(t.assignee)) + '</span>'
       : av(other, 'sm') + '<span>' + (sentScope ? 'za ' : 'od ') + esc(other && other.id === ME.id ? 'mene' : firstName(other)) + '</span>';
     var canQuick = t.assignee && t.assignee.id === ME.id && t.status === 'new' && !isSpecial(t);
-    var acts = canQuick ? '<div class="acts"><button class="y" data-a="accept" data-id="' + t.id + '">Prihvati</button><button class="x" data-a="reject-open" data-id="' + t.id + '">Odbij…</button></div>' : '';
+    var acts = canQuick ? '<div class="acts"><button class="y" data-a="accept" data-id="' + t.id + '">Prihvati</button><button class="x" data-a="reject-open" data-id="' + t.id + '">Odbij</button></div>' : '';
     // stupac već kaže novo/u radu; oznaka treba samo u stupcu gdje su završeni i odbijeni zajedno
     var st = t.status === 'rejected' || (!mineScope && t.status === 'completed') ? statusPill(t) : '';
     return '<div class="card" style="--pc:' + prio(t)[1] + '" role="button" tabindex="0" data-open="' + t.id + '">' +
       '<div class="ttl">' + esc(t.name || '(bez naziva)') + '</div>' +
-      '<div class="meta">' + who + '<span class="sp"></span>' + typePill(t) +
+      '<div class="meta">' + who + '<span class="sp"></span>' + (t.priority === 'high' && isOpen(t) ? '<span class="pill hot">Hitno</span>' : '') + typePill(t) +
       (t.messages ? '<span class="ic" title="Komentari">' + ICON_MSG + t.messages + '</span>' : '') +
       (t.files ? '<span class="ic" title="Privitci">' + ICON_FILE + t.files + '</span>' : '') +
       st + dueHtml(t) + '</div>' + acts + '</div>';
@@ -274,7 +274,7 @@
     var b = [];
     if (meAssignee && t.status === 'new') {
       b.push('<button class="btn ok" data-a="accept" data-id="' + t.id + '">Prihvati</button>');
-      b.push('<button class="btn no" data-a="reject-open" data-id="' + t.id + '">Odbij…</button>');
+      b.push('<button class="btn ghost" data-a="reject-open" data-id="' + t.id + '">Odbij</button>');
       b.push('<button class="btn ghost" data-a="reassign-open" data-id="' + t.id + '">Proslijedi…</button>');
     } else if (meAssignee && t.status === 'accepted') {
       b.push('<button class="btn ok" data-a="complete" data-id="' + t.id + '">Označi kao završeno</button>');
