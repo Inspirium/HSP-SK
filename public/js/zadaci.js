@@ -31,22 +31,59 @@
   function load(k, d) { try { return localStorage.getItem('zadaci.' + k) || d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem('zadaci.' + k, v); } catch (e) {} }
 
-  function api(method, url, body) {
-    var opts = {
-      method: method,
-      credentials: 'same-origin',
-      headers: {
-        'Accept': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
-        'X-CSRF-TOKEN': BOOT.csrfToken
+  // ---------- prijava prema API-ju ----------
+  // Prvo Passport cookie (laravel_token). Kod dijela korisnika on ne prolazi (401), pa tada
+  // uzmemo osobni token preko /token (web sesija), kao Nuxt CUP, i šaljemo ga kao Bearer.
+  // Stranica se NIKAD ne osvježava sama u krug: najviše jedan pokušaj s novim tokenom.
+  var TOKEN_KEY = 'zadaci.token.' + (ME.id || '');
+  var bearer = (function () { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } })();
+  var tokenPromise = null;
+  var authDead = false;
+
+  function fetchToken() {
+    if (!tokenPromise) {
+      tokenPromise = fetch('/token', { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) {
+          // web sesija je istekla: /token preusmjerava na prijavu
+          if (r.redirected && /\/login/.test(r.url) || r.status === 401) { authDead = true; location.href = '/login'; throw new Error('Sesija je istekla.'); }
+          if (!r.ok) throw new Error('prijava za API nije uspjela (' + r.status + ')');
+          return r.json();
+        })
+        .then(function (d) {
+          var t = d && d.access_data && d.access_data.accessToken;
+          if (!t) throw new Error('prijava za API nije uspjela');
+          bearer = t;
+          try { localStorage.setItem(TOKEN_KEY, t); } catch (e) {}
+          return t;
+        })
+        .then(function (t) { tokenPromise = null; return t; }, function (e) { tokenPromise = null; throw e; });
+    }
+    return tokenPromise;
+  }
+
+  function request(url, opts, retried) {
+    if (authDead) return Promise.reject(new Error('Sesija je istekla.'));
+    var headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': BOOT.csrfToken };
+    Object.keys(opts.headers || {}).forEach(function (k) { headers[k] = opts.headers[k]; });
+    if (bearer) headers['Authorization'] = 'Bearer ' + bearer;
+    return fetch(url, { method: opts.method || 'GET', credentials: 'same-origin', headers: headers, body: opts.body }).then(function (r) {
+      if (r.status === 401 && !retried) {
+        if (bearer) { bearer = ''; try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
+        return fetchToken().then(function () { return request(url, opts, true); });
       }
-    };
+      if (r.status === 401) { authDead = true; throw new Error('Nemaš pristup podacima. Odjavi se i ponovno prijavi u CUP.'); }
+      if (r.status === 419) { authDead = true; throw new Error('Sesija je istekla. Osvježi stranicu.'); }
+      return r;
+    });
+  }
+
+  function api(method, url, body) {
+    var opts = { method: method, headers: {} };
     if (body !== undefined) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
-    return fetch(url, opts).then(function (r) {
-      if (r.status === 401 || r.status === 419) { location.reload(); throw new Error('Sesija je istekla.'); }
+    return request(url, opts).then(function (r) {
       if (!r.ok) throw new Error('Greška ' + r.status);
       return r.text().then(function (t) { try { return t ? JSON.parse(t) : {}; } catch (e) { return {}; } });
     });
@@ -59,11 +96,7 @@
     fd.append('file', file);
     fd.append('disk', 'proposition');
     fd.append('dir', dir || 'tasks');
-    return fetch('/api/file', {
-      method: 'POST', credentials: 'same-origin', body: fd,
-      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': BOOT.csrfToken }
-    }).then(function (r) {
-      if (r.status === 401 || r.status === 419) { location.reload(); throw new Error('Sesija je istekla.'); }
+    return request('/api/file', { method: 'POST', body: fd }).then(function (r) {
       // prevelika datoteka: nginx vraća 413, a PHP je odbaci pa Laravel vrati 400 "Upload file not found"
       if (r.status === 413 || r.status === 400) throw new Error('datoteka je prevelika');
       if (!r.ok) throw new Error('greška ' + r.status);
@@ -638,5 +671,5 @@
     var m = location.hash.match(/^#z(\d+)$/);
     if (m) openTask(Number(m[1]));
   });
-  setInterval(function () { if (!document.hidden && !state.mode) refresh(); }, 60000);
+  setInterval(function () { if (!document.hidden && !state.mode && !authDead) refresh(); }, 60000);
 })();
