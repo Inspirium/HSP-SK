@@ -52,6 +52,27 @@
     });
   }
 
+  // Isti upload kao u punom CUP-u (UploadModal.vue): disk "proposition", mapa po zadatku (task.files.path).
+  function uploadFile(file, dir) {
+    var fd = new FormData();
+    fd.append('title', file.name);
+    fd.append('file', file);
+    fd.append('disk', 'proposition');
+    fd.append('dir', dir || 'tasks');
+    return fetch('/api/file', {
+      method: 'POST', credentials: 'same-origin', body: fd,
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': BOOT.csrfToken }
+    }).then(function (r) {
+      if (r.status === 401 || r.status === 419) { location.reload(); throw new Error('Sesija je istekla.'); }
+      if (r.status === 413) throw new Error('datoteka je prevelika');
+      if (!r.ok) throw new Error('greška ' + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!d || !d.data || !d.data.id) throw new Error('poslužitelj nije spremio datoteku');
+      return d.data;
+    });
+  }
+
   function today() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function parseDay(s) { if (!s) return null; var p = s.slice(0, 10).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function daysLeft(t) { var d = parseDay(t.deadline); return d ? Math.round((d - today()) / DAY) : null; }
@@ -316,8 +337,9 @@
         (isSpecial(x) ? '<div class="note">Ovo je ' + esc(trType(x.type_title || '').toLowerCase() || 'posebna vrsta zadatka') + '. Odobravanje ili odbijanje mijenja i povezani dokument, pa se radi u punom CUP-u.</div>' : '') +
         '<div><div class="lbl">Opis</div><div class="desc">' + (t.description ? esc(t.description) : '<span style="color:var(--muted)">Bez opisa.</span>') + '</div>' +
         (t.related_link && t.related_id ? '<p><a href="' + esc(t.related_link) + '">Otvori povezani prijedlog</a></p>' : '') + '</div>' +
-        '<div><div class="lbl">Privitci</div><div class="files">' + (files.map(fileRow).join('') || '<span style="color:var(--muted)">Nema privitaka.</span>') + '</div>' +
-        '<p style="margin:8px 0 0;font-size:12.5px"><a href="' + esc(x.link) + '">Dodaj privitak u punom CUP-u</a></p></div>' +
+        '<div class="d-files"><div class="lbl">Privitci</div><div class="files">' + (files.map(fileRow).join('') || '<span style="color:var(--muted)">Nema privitaka.</span>') +
+        (state.uploading ? '<div class="file up"><span class="ext">…</span><span>Šaljem ' + esc(state.uploading) + '</span></div>' : '') + '</div>' +
+        '<p style="margin:8px 0 0;font-size:12.5px"><label class="linkish" for="d-file" tabindex="0">+ Dodaj privitak</label><input type="file" id="d-file" multiple hidden> <span class="drop-hint">ili povuci datoteke ovamo</span></p></div>' +
         '<div><div class="lbl">Razgovor</div><div class="thread">' + thread.join('') + '</div></div>' +
         '</div>';
     }
@@ -369,6 +391,29 @@
     if (a === 'reject-open') { if (state.open !== id) openTask(id); state.mode = 'reject'; renderDrawer(); return; }
     if (a === 'reassign-open') { state.mode = 'reassign'; renderDrawer(); return; }
     if (a === 'mode-cancel') { state.mode = null; renderDrawer(); return; }
+  }
+
+  // privitak na postojeći zadatak: upload pa /api/task/{id}/file (kao TaskShow.vue)
+  function addFilesToTask(list) {
+    var id = state.open, t = state.detail;
+    if (!id || !t || !list || !list.length) return;
+    var dir = t.files && t.files.path ? t.files.path : 'tasks';
+    var files = Array.prototype.slice.call(list), done = 0, failed = [];
+    var next = function () {
+      if (!files.length) {
+        state.uploading = null;
+        if (failed.length) toast('Nije poslano: ' + failed.join(', '), true);
+        else toast(done === 1 ? 'Privitak dodan' : 'Dodano privitaka: ' + done);
+        return refresh().then(function () { if (state.open === id) loadDetail(id); });
+      }
+      var f = files.shift();
+      state.uploading = f.name; renderDrawer();
+      return uploadFile(f, dir)
+        .then(function (file) { return api('POST', '/api/task/' + id + '/file', { file: { id: file.id }, isFinal: false }); })
+        .then(function () { done++; }, function (e) { failed.push(f.name + ' (' + e.message + ')'); })
+        .then(next);
+    };
+    next();
   }
 
   function doReassign(id, p) {
@@ -426,22 +471,52 @@
     $('#q-who').value = p ? (p.id === ME.id ? 'Sebi' : p.name) : '';
   }
 
+  // privitci za novi zadatak: šalju se odmah, a zadatak ih dobiva kod slanja (files.initial)
+  var quickFiles = [];
+  var quickSeq = 0;
+  function renderQuickFiles() {
+    var box = $('#q-files');
+    box.hidden = !quickFiles.length;
+    box.innerHTML = quickFiles.map(function (f) {
+      return '<span class="chip ' + f.state + '" title="' + esc(f.error || f.name) + '">' + ICON_FILE + '<span>' + esc(f.name) + '</span>' +
+        (f.state === 'up' ? '<em>šaljem…</em>' : f.state === 'err' ? '<em>greška</em>' : '') +
+        '<button type="button" data-rmfile="' + f.key + '" aria-label="Ukloni ' + esc(f.name) + '">×</button></span>';
+    }).join('');
+  }
+  function addQuickFiles(list) {
+    Array.prototype.forEach.call(list || [], function (file) {
+      var f = { key: ++quickSeq, name: file.name, state: 'up', id: null };
+      f.promise = uploadFile(file, 'tasks').then(function (d) { f.id = d.id; f.state = 'ok'; }, function (e) { f.state = 'err'; f.error = e.message; })
+        .then(renderQuickFiles);
+      quickFiles.push(f);
+    });
+    renderQuickFiles();
+  }
+
   function submitQuick(ev) {
     ev.preventDefault();
     var name = $('#q-name').value.trim();
     if (!name) { $('#q-name').focus(); toast('Upiši što treba napraviti.', true); return; }
     if (!recipient || $('#q-who').value.trim() === '') { $('#q-who').focus(); toast('Odaberi kome šalješ zadatak.', true); return; }
+    if (quickFiles.some(function (f) { return f.state === 'err'; })) { toast('Neki privitak nije poslan. Ukloni ga ili dodaj ponovno.', true); return; }
     var dl = $('#q-date').value; // YYYY-MM-DD
     var deadline = dl ? dl.slice(8, 10) + '. ' + dl.slice(5, 7) + '. ' + dl.slice(0, 4) + '.' : null;
     var btn = $('#q-send'); btn.disabled = true;
     var to = recipient;
-    api('POST', '/api/task', {
-      name: name, type: 2, priority: state.prio, deadline: deadline,
-      description: $('#q-desc').value.trim(),
-      users: [{ id: to.id }], files: { initial: [], 'final': [] }
+    var pending = quickFiles.slice();
+    Promise.all(pending.map(function (f) { return f.promise; })).then(function () {
+      var bad = pending.filter(function (f) { return f.state !== 'ok'; });
+      if (bad.length) throw new Error('privitak „' + bad[0].name + '” nije poslan');
+      return api('POST', '/api/task', {
+        name: name, type: 2, priority: state.prio, deadline: deadline,
+        description: $('#q-desc').value.trim(),
+        users: [{ id: to.id }],
+        files: { initial: pending.map(function (f) { return { id: f.id }; }), 'final': [] }
+      });
     }).then(function () {
       pushRecent(to.id);
       $('#q-name').value = ''; $('#q-desc').value = '';
+      quickFiles = []; renderQuickFiles();
       toast(to.id === ME.id ? 'Zadatak dodan na tvoj popis' : 'Poslano: ' + to.name);
       state.scope = to.id === ME.id ? 'mine' : 'sent'; save('scope', state.scope); state.filter = null;
       return refresh();
@@ -502,6 +577,44 @@
       if (!reason) { toast('Upiši razlog.', true); return; }
       after(api('POST', '/api/task/' + state.open + '/reject', { reason: reason }), 'Zadatak odbijen. Pošiljatelj vidi razlog.');
     }
+  });
+
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'q-file') { addQuickFiles(e.target.files); e.target.value = ''; }
+    if (e.target.id === 'd-file') { addFilesToTask(e.target.files); e.target.value = ''; }
+  });
+  document.addEventListener('click', function (e) {
+    var rm = e.target.closest('[data-rmfile]');
+    if (rm) { var k = Number(rm.dataset.rmfile); quickFiles = quickFiles.filter(function (f) { return f.key !== k; }); renderQuickFiles(); }
+  });
+  // tipkovnica: Enter/razmak na "+ Dodaj privitak" otvara odabir datoteke
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('label[for]')) { e.preventDefault(); e.target.click(); }
+  });
+  // povlačenje datoteka: na formu za novi zadatak ili na otvoreni zadatak
+  function dropTarget(e) {
+    if (e.target.closest && e.target.closest('.drawer')) return state.detail ? 'drawer' : null;
+    if (e.target.closest && e.target.closest('#quick')) return 'quick';
+    return null;
+  }
+  function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1; }
+  document.addEventListener('dragover', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    var t = dropTarget(e);
+    e.dataTransfer.dropEffect = t ? 'copy' : 'none';
+    $('#quick').classList.toggle('dropping', t === 'quick');
+    var d = $('.drawer'); if (d) d.classList.toggle('dropping', t === 'drawer');
+  });
+  function clearDrop() { $('#quick').classList.remove('dropping'); var d = $('.drawer'); if (d) d.classList.remove('dropping'); }
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) clearDrop(); });
+  document.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    var t = dropTarget(e);
+    clearDrop();
+    if (t === 'quick') addQuickFiles(e.dataTransfer.files);
+    if (t === 'drawer') addFilesToTask(e.dataTransfer.files);
   });
 
   $('#search').addEventListener('input', function (e) { state.q = e.target.value; render(); });
